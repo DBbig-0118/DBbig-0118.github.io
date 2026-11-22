@@ -154,6 +154,13 @@ pre.code .cm{color:#6F7A8B} pre.code .kw{color:#FF9B73} pre.code .st{color:#9DD9
 .opts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .opt{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;padding:13px 14px;border-radius:12px;background:var(--card2);border:1.5px solid var(--line)}
 .opt .n{width:24px;height:24px;border-radius:7px;background:var(--bg);display:grid;place-items:center;font:600 12px var(--mono);flex:none;color:var(--tx2)}
+/* 공백 없는 긴 경로·명령이 화면 밖으로 튀어나가지 않게: 넘칠 때만 글자 단위로 줄바꿈 */
+#main{overflow-wrap:anywhere}
+.opt .ot{flex:1;min-width:0;overflow-wrap:anywhere}
+.row input{min-width:0}
+.brk{word-break:break-all}
+.opt .ot.lt{font-size:.9em;line-height:1.45}
+.qtext,.expl,.qhint,details.qx .in,.qxn{overflow-wrap:anywhere;min-width:0}
 .opt.sel{border-color:var(--info)}
 .opt.right{border-color:var(--ok);background:var(--okbg)} .opt.right .n{background:var(--ok);color:#06210f}
 .opt.wrong{border-color:var(--bad);background:var(--badbg)} .opt.wrong .n{background:var(--bad);color:#fff}
