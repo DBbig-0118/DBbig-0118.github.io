@@ -2114,3 +2114,88 @@ mig: { lessons: [
     c.quiz = c.quiz.concat(ADD[id].quiz || []);
   });
 })();
+
+/* ───────── v0.1.7: AHF 설치·업그레이드·제거 (AHF User's Guide 기준) — 레슨 3개 + 퀴즈 17문제(힌트·해설 포함) ───────── */
+(function () {
+  var A = "https://docs.oracle.com/en/engineered-systems/health-diagnostics/autonomous-health-framework/ahfug/";
+  var C = window.DBBIG_CONTENT;
+  var t = C.filter(function (c) { return c.id === "trouble"; })[0];
+  if (!t) return;
+  t.lessons.push(
+{ id:"tr-16", title:"AHF 설치 준비와 root 설치 (데몬 모드)", min:6, ref:[["AHF User's Guide · Installing AHF on Linux", A + "get-started/installing-ahf-on-linux.html"], ["AHF User's Guide · Installing AHF (사전 요구사항)", A + "install-upgrade-ahf.html"], ["AHF User's Guide · ahfctl version (Update Java Without Updating AHF)", A + "update-java-without-updating-ahf.html"]], body:[
+ ["p","AHF(Autonomous Health Framework)는 TFA(진단 자료 수집)와 ORAchk/EXAchk(헬스체크)를 한 번에 설치하는 묶음입니다. 매뉴얼은 **root 설치**를 권장합니다. root로 설치해야 데몬이 떠서 자동 수집과 정기 헬스체크까지 모두 쓸 수 있기 때문입니다."],
+ ["tbl",[["사전 점검 항목","매뉴얼 기준"],["AHF 소프트웨어 디렉터리 (ahf_loc)","최소 3GB (예: /opt/oracle.ahf)"],["AHF 데이터 디렉터리 (data_dir)","최소 5GB — 노드·DB 수, 보관 기간에 맞춰 더 크게"],["/tmp","최소 2GB"],["Perl","5.10 이상"],["umask","22, 022, 0022 중 하나"],["클러스터 설치","root 사용자의 모든 노드 간 암호 없는 SSH (설치 중 임시로 만들고 지우게 할 수도 있음)"]]],
+ ["code","bash","# ◎ 1번 노드 (root)\n# STEP 1. 사전 점검\numask                         # 0022 확인\nenv | more                    # 환경 변수 확인 (문서 권장)\nperl -v | grep version        # 5.10 이상\ndf -h /opt /u01 /tmp          # 3GB / 5GB / 2GB 여유 확인\n\n# STEP 2. 설치 파일 풀기 (MOS 2550798.1에서 받은 AHF-LINUX_v<버전>.zip)\nmkdir -p /u01/stage/ahf && cd /u01/stage/ahf\nunzip -q /u01/stage/AHF-LINUX_v<버전>.zip\n\n# STEP 3. 설치 — 설치 위치, local/cluster 설치, 알림 메일 주소를 차례로 물어봄\n./ahf_setup\n#   위치를 지정해서 설치: ./ahf_setup -ahf_loc /opt/oracle.ahf -data_dir /u01/app/grid/oracle.ahf/data\n#   전체 옵션 확인:     ./ahf_setup -h\n\n# STEP 4. 설치 확인\nahfctl statusahf              # TFA·ORAchk/EXAchk 데몬(스케줄러) 상태\ntfactl status                 # Host / Status of TFA / PID / Port / Version / Build ID / Inventory Status\nahfctl version -all           # AHF·TFA·ORAchk·Java 버전"],
+ ["ul",["**cluster 설치**를 고르면 한 번에 모든 노드에 깔립니다. root SSH를 열 수 없는 환경이면 노드마다 **local 설치**를 하고, 끝난 뒤 `tfactl syncnodes`로 노드 간 SSL 인증서를 만들어 배포합니다.","이미 AHF가 있는 서버에서 다시 설치하면 기존 위치를 그대로 **업그레이드**합니다.","AHF는 Oracle Clusterware가 관리하지 않습니다. 그래서 CRS가 내려가 있어도 AHF는 살아 있어서 그 상황의 진단 자료를 모을 수 있습니다.","기본 접근 권한: GRID_HOME 소유자와 각 ORACLE_HOME 소유자는 자기 진단 자료를 볼 수 있고, 그 외 사용자는 따로 권한을 줘야 합니다."]],
+ ["tip","패치·이관 작업계획서의 사전 점검 STEP에 `ahfctl statusahf`와 `ahfctl version -all` 결과를 남겨 두세요. 작업 중 장애가 나면 `tfactl diagcollect`로 바로 SR 자료를 모을 수 있는 상태인지 미리 확인하는 셈입니다."]
+]},
+{ id:"tr-17", title:"AHF non-root 설치·ORAchk 전용 설치와 데몬·SELinux", min:5, ref:[["AHF User's Guide · Installing AHF on Linux", A + "get-started/installing-ahf-on-linux.html"], ["AHF User's Guide · Managing the Scheduler (ahfctl startahf/statusahf/stopahf)", A + "manage-the-scheduler-for-ahf-components.html"], ["AHF User's Guide · tfactl statusahf (deprecated)", A + "tfactl-statusahf.html"]], body:[
+ ["tbl",[["구분","root 설치 (데몬 모드, 권장)","non-root 설치 (비데몬 모드)"],["명령","./ahf_setup","./ahf_setup -ahf_loc <설치경로> [-notfasetup]"],["클러스터 전체 설치","가능","불가 — 노드마다 따로"],["자동 진단 수집","가능","불가"],["원격 노드 자료 수집","가능","불가"],["root만 읽는 파일 (/var/log/messages, 일부 GI 로그)","수집","수집 못 함"],["ORAchk/EXAchk 데몬","설정·실행","없음"]]],
+ ["code","bash","# ◎ 1번 노드 (oracle 사용자) — non-root 설치\n./ahf_setup -ahf_loc /home/oracle/ahf\n#   -notfasetup : TFA는 구성·기동하지 않음\n\n# ◎ 1번 노드 (root) — TFA 없이 ORAchk/EXAchk만 쓰고 싶을 때\n./ahf_setup -extract -notfasetup\n# 나중에 tfactl을 실행하면 standalone 구성을 하라고 안내함\ntfactl -standalone\ntfactl status"],
+ ["p","root로 설치하면 ORAchk/EXAchk 데몬이 설정되어 기본으로 **매주 03시에 로컬 전체 점검**, **매일 02시에 부분 점검(oratier1/exatier1)**을 돌립니다. 매일 점검 결과는 1주, 전체 점검 결과는 2주 뒤 지워집니다. 설치할 때 알림 메일 주소를 물어보는데, 점검이 끝나거나 큰 결함을 찾으면 메일을 보냅니다."],
+ ["code","bash","# ORAchk/EXAchk 데몬 자동 실행 제어 (Exadata는 orachk 대신 exachk)\norachk -autostop             # 자동 점검 멈춤\norachk -autostop unset\norachk -autostart            # 자동 점검 다시 시작\norachk -autostart reset\n\n# AHF 구성요소 스케줄러 상태·시작·중지 (root 또는 sudo)\nahfctl statusahf\nahfctl stopahf\nahfctl startahf"],
+ ["code","bash","# SELinux: Permissive·Enforcing 상태에서 설치하면 정책이 자동으로 올라감\n/usr/sbin/getenforce          # Enforcing / Permissive / Disabled\n# Disabled 상태에서 설치한 뒤 모드를 바꿨다면 정책을 직접 올림\nahfctl loadpolicy\n/usr/sbin/semodule -l | grep inittfa-policy\n# 정책 제거\nahfctl unloadpolicy"],
+ ["warn","`tfactl statusahf`는 21.1에서 deprecated됐습니다. 상태 확인은 `ahfctl statusahf`를 쓰세요. 옛 절차서에 tfactl statusahf가 남아 있다면 고쳐 두는 게 좋습니다."]
+]},
+{ id:"tr-18", title:"AHF 업그레이드·자동 업그레이드·제거", min:5, ref:[["AHF User's Guide · Upgrading AHF", A + "upgrade-ahf.html"], ["AHF User's Guide · ahfctl upgrade / setupgrade", A + "ahfctl-command-reference/running-ahfctl-upgrade-commands-to-upgrade-oracle-autonomous-health-framework.html"], ["AHF User's Guide · tfactl uninstall", A + "tfactl-uninstall.html"], ["AHF User's Guide · ahf configuration", A + "ahf-configuration.html"]], body:[
+ ["p","AHF는 **매달** 새 버전이 나옵니다. 업그레이드는 첫 설치와 같습니다. root로 새 버전의 `ahf_setup`을 실행하면 기존 설치를 찾아 그 자리에서 올립니다. 이미 설치된 클러스터를 업그레이드할 때는 SSH가 필요 없습니다. 노드 사이의 기존 데몬 보안 소켓 통신을 쓰기 때문입니다."],
+ ["code","bash","# ◎ 1번 노드 (root) — 수동 업그레이드\ncd /u01/stage/ahf && unzip -o -q /u01/stage/AHF-LINUX_v<새버전>.zip\n./ahf_setup                   # \"AHF is already installed at /opt/oracle.ahf\" → Upgrading\nahfctl version -all\ntfactl print status           # 모든 노드 Version이 같아졌는지 확인\n\n# 자동 업그레이드 — 스테이지에 새 zip을 두면 정해진 주기(1~30일)로 올림\nahfctl setupgrade -swstage /u01/stage/ahf -autoupgrade on -frequency 30\nahfctl getupgrade -all\nahfctl upgrade                # 지금 바로 업그레이드\nahfctl setupgrade -autoupgrade off\nahfctl unsetupgrade -all      # 설정 전부 제거"],
+ ["ul",["매뉴얼은 표준 RUR(Release Update Revision)을 적용하면 AHF도 자동으로 갱신되지만, Oracle Database 지원 도구 번들 전체가 들어 있지는 않다고 설명합니다. 최신 AHF와 지원 도구 번들은 MOS 2550798.1에서 받습니다.","설치가 오래되면(문서 예시: 180일) AHF가 `ahfctl upgrade`로 최신 버전을 받으라고 안내합니다.","자동 업그레이드에는 openssl이 필요합니다. non-root 자동 업그레이드는 같은 사용자가 full(typical) 설치를 한 경우에만 됩니다.","업그레이드 설정용 ahfctl 명령(getupgrade/setupgrade/unsetupgrade)은 새 SDK CLI `ahf configuration set --type upgrade …`로 바뀌는 중이고, 옛 명령은 앞으로 제거될 예정입니다."]],
+ ["tbl",[["제거 옵션","뜻"],["(옵션 없음)","구성된 **모든 노드**에서 AHF 제거"],["-local","이 노드에서만 제거"],["-silent","제거 질문을 하지 않음"],["-deleterepo","AHF 저장소(repository)까지 삭제"]]],
+ ["code","bash","# ◎ 1번 노드 (root) — 이 노드만, 질문 없이 제거\ntfactl uninstall -local -silent\n# ahfctl uninstall 도 같은 역할 (ORAchk·TFA 중지 → 설치 디렉터리 삭제)"],
+ ["warn","`-local` 없이 실행하면 클러스터 전체에서 지워지고, `-deleterepo`를 붙이면 그동안 모은 진단 자료(repository)까지 사라집니다. 진행 중인 SR에 필요한 수집 파일이 있다면 먼저 다른 곳에 옮겨 두세요."]
+]});
+  t.quiz = t.quiz.concat([
+ { q:"AHF 설치 전 확인하는 umask 값으로 매뉴얼이 요구하는 것은?", o:["077","022","027","002"], a:1, e:"매뉴얼은 umask가 22, 022, 0022 중 하나인지 확인하라고 합니다.",
+   h:"그룹·기타 사용자에게 쓰기 권한만 빼는, 리눅스에서 가장 흔한 기본값입니다.",
+   x:"✔ 022: 매뉴얼은 `umask` 결과가 22, 022, 0022 중 하나인지 보라고 합니다. 설치 파일이 다른 사용자(GI·DB 소유자)도 읽을 수 있어야 하기 때문입니다.\n✗ 077: 소유자 외에는 아무도 못 읽게 만들어, 다른 사용자가 AHF 파일을 읽지 못할 수 있습니다.\n✗ 027: 기타 사용자의 읽기를 막는 값으로 매뉴얼의 요구값이 아닙니다.\n✗ 002: 그룹 쓰기를 허용하는 값으로 매뉴얼의 요구값이 아닙니다.\n💼 root 프로파일에 umask가 바뀌어 있는 서버가 있으니 설치 직전에 `umask`를 꼭 찍어 보세요." },
+ { q:"매뉴얼 기준 AHF 데이터 디렉터리(data_dir)의 최소 공간은?", o:["2GB","3GB","5GB","20GB"], a:2, e:"데이터 디렉터리는 최소 5GB이며, 노드·DB가 많거나 보관을 길게 하면 더 크게 잡으라고 합니다.",
+   h:"소프트웨어 디렉터리보다 더 커야 합니다. 수집 자료와 리포트가 쌓이는 곳이니까요.",
+   x:"✔ 5GB: 데이터 디렉터리(data_dir)는 최소 5GB이고, 노드나 DB가 많거나 리포트·수집 자료를 오래 보관하려면 더 크게 잡으라고 매뉴얼에 적혀 있습니다.\n✗ 2GB: /tmp에 필요한 최소 공간입니다.\n✗ 3GB: AHF 소프트웨어 디렉터리(ahf_loc)의 최소 공간입니다.\n✗ 20GB: 매뉴얼의 최소값이 아닙니다.\n💼 diagcollect를 자주 돌리는 RAC 환경은 /opt보다 여유 있는 파일시스템을 data_dir로 지정해 두는 게 안전합니다." },
+ { q:"AHF 설치에 필요한 Perl 버전은?", o:["5.8 이상","5.10 이상","5.30 이상","Perl 불필요"], a:1, e:"Linux·UNIX 설치에는 Perl 5.10 이상이 필요합니다.",
+   h:"5.8보다 조금 높은 버전입니다. 5.30은 Windows용 Strawberry Perl 기준이에요.",
+   x:"✔ 5.10 이상: 매뉴얼의 Linux·UNIX 설치 조건입니다. `perl -v`로 확인합니다.\n✗ 5.8 이상: 기준보다 낮습니다.\n✗ 5.30 이상: Windows에 설치할 때의 Strawberry Perl 기준입니다.\n✗ Perl 불필요: 설치 스크립트가 Perl을 씁니다.\n💼 최소 설치된 OS(minimal)에는 perl 패키지가 없을 수 있으니 `rpm -q perl`도 함께 봅니다." },
+ { q:"root SSH를 열 수 없어 RAC 각 노드에 local 설치를 했다. 설치 후 실행해야 하는 명령은?", o:["tfactl syncnodes","ahfctl loadpolicy","tfactl -standalone","ahfctl upgrade"], a:0, e:"local 설치 후 tfactl syncnodes로 노드 간 SSL 인증서를 만들어 배포합니다.",
+   h:"노드끼리 서로를 믿게 만드는 '동기화(sync)' 작업입니다.",
+   x:"✔ tfactl syncnodes: 노드마다 따로 설치했으니, 노드 간 통신에 쓸 SSL 인증서를 만들어 다른 노드에 복사해야 합니다.\n✗ ahfctl loadpolicy: SELinux 정책을 올리는 명령입니다.\n✗ tfactl -standalone: TFA를 standalone 모드로 구성하는 명령입니다(-extract -notfasetup 설치 후).\n✗ ahfctl upgrade: 업그레이드 명령입니다.\n💼 cluster 설치를 고르면 이 과정이 자동이라 필요 없습니다. 대신 root 간 암호 없는 SSH가 필요합니다." },
+ { q:"non-root(Oracle 홈 소유자)로 AHF를 설치했을 때 할 수 없는 것은?", o:["로컬 노드 진단 수집","-ahf_loc로 설치 위치 지정","원격 노드에서 진단 자료 수집","tfactl 명령 사용"], a:2, e:"non-root 설치는 원격 노드 수집, 자동 수집, root만 읽는 파일 수집, 클러스터 전체 설치를 못 합니다.",
+   h:"non-root는 '내 노드, 내가 읽을 수 있는 파일'까지만입니다.",
+   x:"✔ 원격 노드에서 진단 자료 수집: non-root 설치는 데몬이 없어 다른 노드 자료를 모을 수 없습니다. 자동 수집, /var/log/messages처럼 root만 읽는 파일 수집, 클러스터 전체 설치도 안 됩니다.\n✗ 로컬 노드 진단 수집: 자기가 읽을 수 있는 파일은 수집할 수 있습니다.\n✗ -ahf_loc로 설치 위치 지정: non-root 설치 명령이 바로 `ahf_setup -ahf_loc <설치경로>`입니다.\n✗ tfactl 명령 사용: 기능이 줄어들 뿐 사용은 됩니다.\n💼 고객사가 root를 주지 않으면 non-root로 깔되, Eviction 분석처럼 OS 로그가 필요한 SR은 root 수집을 따로 요청해야 합니다." },
+ { q:"TFA 없이 ORAchk/EXAchk만 쓰려고 할 때의 설치 옵션은?", o:["ahf_setup -local","ahf_setup -extract -notfasetup","ahf_setup -silent","ahf_setup -upgradetotypical"], a:1, e:"-extract -notfasetup은 파일만 풀고 TFA를 구성하지 않습니다. 나중에 tfactl -standalone으로 구성할 수 있습니다.",
+   h:"'풀기만(extract) 하고 TFA 구성은 하지 마라(no tfa setup)'는 두 옵션의 조합입니다.",
+   x:"✔ ahf_setup -extract -notfasetup: 설치 파일을 풀어 ORAchk/EXAchk는 쓸 수 있게 하고, TFA는 구성·기동하지 않습니다. 이후 tfactl을 실행하면 `tfactl -standalone`으로 구성하라는 안내가 나옵니다.\n✗ ahf_setup -local: 이 노드에만 설치하는 옵션입니다. TFA도 함께 설치됩니다.\n✗ ahf_setup -silent: 질문 없이 진행하는 옵션입니다.\n✗ ahf_setup -upgradetotypical: Standalone 설치를 Typical(전체)로 올리는 옵션입니다.\n💼 헬스체크 리포트만 필요한 일회성 점검이라면 이 방식이 가볍습니다." },
+ { q:"root로 설치했을 때 ORAchk/EXAchk 데몬의 기본 전체 점검 일정은?", o:["매일 02시","매주 03시","매달 1일 00시","데몬 없음"], a:1, e:"기본으로 매주 03시 전체 로컬 점검, 매일 02시 부분 점검(oratier1/exatier1)을 돌립니다.",
+   h:"매일 도는 것은 '부분' 점검입니다. 전체 점검은 그보다 드물게 돕니다.",
+   x:"✔ 매주 03시: 기본 전체 로컬 점검 일정입니다. 결과는 2주 뒤 지워집니다.\n✗ 매일 02시: 부분 점검(oratier1/exatier1) 일정입니다. 결과는 1주 뒤 지워집니다.\n✗ 매달 1일 00시: 기본 일정이 아닙니다.\n✗ 데몬 없음: non-root 설치일 때입니다. root 설치는 데몬을 설정·실행합니다.\n💼 새벽 배치와 겹쳐 부담되면 `orachk -autostop`(Exadata는 `exachk -autostop`)으로 멈출 수 있습니다." },
+ { q:"Oracle Clusterware(CRS)를 내리면 AHF는?", o:["함께 내려간다","계속 동작한다","읽기 전용이 된다","재설치해야 한다"], a:1, e:"Clusterware는 AHF를 관리하지 않으므로 CRS가 내려가도 AHF는 계속 동작합니다.",
+   h:"AHF는 CRS 리소스 목록(crsctl stat res -t)에 없습니다.",
+   x:"✔ 계속 동작한다: 매뉴얼에 Oracle Clusterware가 AHF를 관리하지 않아 Clusterware가 멈춰도 AHF는 사용할 수 있다고 나옵니다. 그래서 CRS 장애 상황의 자료도 모을 수 있습니다.\n✗ 함께 내려간다: CRS 리소스가 아니라서 그렇지 않습니다.\n✗ 읽기 전용이 된다: 그런 동작은 없습니다.\n✗ 재설치해야 한다: 필요 없습니다.\n💼 GI 패치처럼 CRS를 내리는 작업 중 문제가 생겨도 `tfactl diagcollect`를 바로 쓸 수 있습니다." },
+ { q:"SELinux가 Disabled일 때 AHF를 설치하고 나중에 Enforcing으로 바꿨다. 해야 할 일은?", o:["AHF 재설치","ahfctl loadpolicy","tfactl syncnodes","setenforce 0"], a:1, e:"Disabled 상태에서 설치했다면 모드를 바꾼 뒤 ahfctl loadpolicy로 정책을 올립니다.",
+   h:"SELinux '정책(policy)'을 '올리는(load)' 명령입니다.",
+   x:"✔ ahfctl loadpolicy: Permissive·Enforcing에서 설치하면 정책이 자동으로 올라가지만, Disabled에서 설치했다면 직접 올려야 합니다. `/usr/sbin/semodule -l | grep inittfa-policy`로 확인합니다.\n✗ AHF 재설치: 필요 없습니다.\n✗ tfactl syncnodes: 노드 간 인증서 배포 명령입니다.\n✗ setenforce 0: SELinux를 끄는 것이라 해결이 아니라 우회입니다.\n💼 정책을 빼려면 `ahfctl unloadpolicy`입니다." },
+ { q:"이미 AHF가 설치된 서버를 새 버전으로 올리는 기본 방법은?", o:["먼저 tfactl uninstall 후 새로 설치","root로 새 버전의 ahf_setup 실행","opatch apply","dnf update oracle-ahf"], a:1, e:"업그레이드는 첫 설치와 같습니다. root로 ahf_setup을 실행하면 기존 설치를 그 자리에서 업그레이드합니다.",
+   h:"매뉴얼은 '업그레이드는 첫 설치와 비슷하다'고 설명합니다.",
+   x:"✔ root로 새 버전의 ahf_setup 실행: 기존 설치를 찾아 같은 위치를 업그레이드합니다. 출력에 'AHF is already installed at …', 'Upgrading …'이 나옵니다.\n✗ 먼저 uninstall 후 새로 설치: 필요 없고, -deleterepo까지 쓰면 수집 자료도 잃습니다.\n✗ opatch apply: DB·GI 홈 패치 도구로 AHF 업그레이드 방법이 아닙니다.\n✗ dnf update oracle-ahf: 문서의 업그레이드 방법이 아닙니다.\n💼 업그레이드 후 `tfactl print status`로 모든 노드 Version이 같아졌는지 확인합니다." },
+ { q:"이미 설치된 AHF를 클러스터 전체 업그레이드할 때 root SSH가 필요한가?", o:["항상 필요","필요 없다(기존 데몬 보안 통신 사용)","노드가 3개 이상일 때만 필요","Exadata에서만 필요"], a:1, e:"이미 설치된 경우 클러스터 업그레이드는 노드 간 기존 데몬 보안 소켓 통신을 써서 SSH가 필요 없습니다.",
+   h:"처음 설치할 때와 달리, 이미 노드끼리 연결된 '데몬'이 있습니다.",
+   x:"✔ 필요 없다: 매뉴얼에 이미 설치돼 있으면 클러스터 업그레이드에 SSH가 필요 없고, 호스트 간 기존 데몬 보안 소켓 통신을 쓴다고 나옵니다.\n✗ 항상 필요: 처음 cluster 설치할 때의 조건입니다.\n✗ 노드 3개 이상일 때만: 그런 조건은 없습니다.\n✗ Exadata에서만: 플랫폼 조건이 아닙니다.\n💼 업그레이드 출력에 일부 노드가 남았다고 나오면 그 노드에서 `ahfctl upgrade`를 실행합니다." },
+ { q:"tfactl uninstall을 -local 없이 실행하면?", o:["이 노드에서만 제거","구성된 모든 노드에서 제거","제거하지 않고 중지만","에러로 종료"], a:1, e:"-local을 주지 않으면 구성된 모든 노드에서 AHF를 제거합니다.",
+   h:"-local의 반대를 생각해 보세요.",
+   x:"✔ 구성된 모든 노드에서 제거: 매뉴얼에 -local을 지정하지 않으면 구성된 모든 노드에서 제거한다고 나옵니다.\n✗ 이 노드에서만 제거: -local을 줬을 때입니다.\n✗ 중지만: uninstall은 ORAchk·TFA를 멈춘 뒤 설치 디렉터리까지 지웁니다.\n✗ 에러로 종료: 정상 명령입니다.\n💼 노드 한 대만 정리할 때는 반드시 `tfactl uninstall -local`로 범위를 좁히세요." },
+ { q:"AHF를 제거하면서 수집 자료 저장소(repository)까지 지우는 옵션은?", o:["-purge","-deleterepo","-all","-cleanup"], a:1, e:"-deleterepo는 AHF repository까지 삭제합니다.",
+   h:"'저장소(repo)를 지운다(delete)'는 단어를 그대로 붙였습니다.",
+   x:"✔ -deleterepo: AHF 저장소(그동안 모은 진단 자료)까지 지웁니다.\n✗ -purge: tfactl uninstall의 옵션이 아닙니다.\n✗ -all: uninstall 옵션이 아닙니다.\n✗ -cleanup: uninstall 옵션이 아닙니다.\n💼 진행 중인 SR에 첨부할 수집 파일이 repository에 있다면 지우기 전에 옮겨 두세요." },
+ { q:"AHF 구성요소(TFA·ORAchk/EXAchk) 스케줄러 상태를 확인할 때 지금 권장되는 명령은?", o:["tfactl statusahf","ahfctl statusahf","crsctl stat res -t","orachk -status"], a:1, e:"tfactl statusahf는 21.1에서 deprecated됐고 ahfctl statusahf가 권장됩니다.",
+   h:"AHF 전체를 관리하는 'ahf' 계열 컨트롤 명령입니다.",
+   x:"✔ ahfctl statusahf: AHF 구성요소 스케줄러(데몬) 상태를 보여주는 권장 명령입니다. root 또는 sudo가 필요합니다.\n✗ tfactl statusahf: 21.1에서 deprecated된 옛 명령입니다.\n✗ crsctl stat res -t: Clusterware 리소스 상태입니다. AHF는 CRS 리소스가 아닙니다.\n✗ orachk -status: 스케줄러 상태 확인 명령으로 문서에 나온 것이 아닙니다.\n💼 TFA 데몬 자체(PID, 포트, 버전)는 `tfactl status`로 봅니다." },
+ { q:"ahfctl setupgrade -frequency로 지정할 수 있는 자동 업그레이드 주기 범위는?", o:["1~7일","1~30일","7~90일","1~365일"], a:1, e:"자동 업그레이드 주기는 1~30일입니다. 범위를 벗어나면 'Use frequency between 1 and 30' 에러가 납니다.",
+   h:"한 달 안의 일수로 정합니다.",
+   x:"✔ 1~30일: 범위를 벗어나면 'Invalid autoupgrade frequency. Use frequency between 1 and 30' 메시지가 나옵니다.\n✗ 1~7일 / 7~90일 / 1~365일: 문서의 범위가 아닙니다.\n💼 예: `ahfctl setupgrade -swstage /u01/stage/ahf -autoupgrade on -frequency 30` → `ahfctl getupgrade -all`로 확인" },
+ { q:"최신 AHF와 Oracle Database 지원 도구 번들을 받는 MOS 문서 번호는?", o:["888828.1","2550798.1","153788.1","2118136.1"], a:1, e:"매뉴얼은 최신 AHF와 지원 도구 번들을 MOS 2550798.1에서 받으라고 합니다.",
+   h:"25로 시작하는 일곱 자리 번호입니다.",
+   x:"✔ 2550798.1: 최신 AHF와 지원 도구 번들 다운로드 문서입니다. 매뉴얼은 RUR을 적용하면 AHF도 갱신되지만 지원 도구 번들 전체는 포함되지 않으니 여기서 받으라고 합니다.\n✗ 888828.1: Exadata 지원 버전 마스터 노트(현 KB153930)입니다.\n✗ 153788.1: ORA-600/ORA-7445 조회 도구 문서입니다.\n✗ 2118136.1: AHF 다운로드 문서가 아닙니다.\n💼 매달 새 버전이 나오므로 작업 전에 이 문서에서 버전을 확인하는 습관을 들이세요." },
+ { q:"AHF, TFA, ORAchk, Java 버전을 한 번에 보는 명령은?", o:["ahfctl version -all","opatch lspatches","tfactl diagcollect","ahfctl getupgrade -all"], a:0, e:"ahfctl version -all은 AHF·TFA·ORAchk·Java 버전을 한 번에 보여줍니다.",
+   h:"'버전(version)'을 '전부(all)' 보여 달라는 명령입니다.",
+   x:"✔ ahfctl version -all: 매뉴얼 예시처럼 AHF version, TFA version, ORACHK VERSION, JAVA VERSION을 함께 보여줍니다.\n✗ opatch lspatches: DB·GI 홈의 패치 목록입니다.\n✗ tfactl diagcollect: 진단 자료 수집 명령입니다.\n✗ ahfctl getupgrade -all: 자동 업그레이드 설정값을 보여줍니다.\n💼 새 통합 CLI로는 `ahf --version`이나 `ahf software get-version`으로도 볼 수 있습니다." }
+  ]);
+})();
